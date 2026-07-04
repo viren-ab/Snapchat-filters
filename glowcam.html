@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>GlowCam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --rose:#ff6f91;
+    --violet:#8c6bff;
+    --gold:#ffd166;
+    --bg:#0b0b0f;
+    --panel: rgba(24,22,30,0.72);
+    --text:#f7f5f9;
+    --text-dim: rgba(247,245,249,0.62);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;overflow:hidden;}
+  h1,.brand,.pill,.stickerBtn,.bigBtn,.ghostBtn{font-family:'Baloo 2',sans-serif;}
+  button{font:inherit;color:inherit;cursor:pointer;padding:0;background:none;border:none;}
+  button:focus-visible, input:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;}
+  #stage{position:relative;flex:1;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;}
+  video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;}
+  canvas{max-width:100%;max-height:100%;transform:scaleX(-1);}
+
+  #topBar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;
+    padding:14px 16px;padding-top:max(14px, env(safe-area-inset-top));z-index:5;}
+  .pill{background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:999px;
+    padding:8px 14px;font-size:13px;font-weight:700;border:1px solid rgba(255,255,255,0.08);}
+  .iconBtn{width:42px;height:42px;border-radius:50%;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;font-size:19px;}
+
+  #hint{position:absolute;bottom:236px;left:50%;transform:translateX(-50%);white-space:nowrap;
+    opacity:1;transition:opacity 0.6s ease;pointer-events:none;z-index:4;}
+  #hint.hide{opacity:0;}
+
+  #errorMsg{display:none;position:absolute;top:70px;left:16px;right:16px;background:rgba(180,40,50,0.94);
+    padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.45;z-index:10;}
+
+  #stickerRow{position:absolute;bottom:172px;left:0;right:0;display:flex;gap:8px;justify-content:center;
+    padding:0 16px;z-index:5;flex-wrap:wrap;}
+  .stickerBtn{background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,0.08);border-radius:999px;padding:8px 15px;font-size:13px;font-weight:600;}
+  .stickerBtn.active{background:linear-gradient(135deg,var(--rose),var(--violet));border-color:transparent;}
+
+  #filterPanel{position:absolute;bottom:172px;left:16px;right:16px;background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border-radius:20px;padding:16px 18px;border:1px solid rgba(255,255,255,0.08);z-index:6;display:none;}
+  #filterPanel.open{display:block;}
+  .sliderRow{margin-bottom:14px;}
+  .sliderRow:last-child{margin-bottom:0;}
+  .sliderRow label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:7px;font-weight:600;}
+  .sliderRow label span:last-child{color:var(--text-dim);font-weight:500;font-family:-apple-system,sans-serif;}
+  .sliderRow input[type=range]{width:100%;accent-color:var(--rose);height:20px;}
+
+  #bottomBar{position:relative;display:flex;align-items:center;justify-content:space-between;
+    padding:16px 26px;padding-bottom:max(16px, env(safe-area-inset-bottom));z-index:5;}
+  #shutterWrap{position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center;}
+  #shutterWrap::before{content:'';position:absolute;inset:-7px;border-radius:50%;
+    background:conic-gradient(from 0deg, var(--rose), var(--violet), var(--gold), var(--rose));
+    filter:blur(1px);animation:spin 6s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @media (prefers-reduced-motion: reduce){ #shutterWrap::before{animation:none;} }
+  #shutter{position:relative;width:64px;height:64px;border-radius:50%;background:#fff;
+    border:3px solid rgba(0,0,0,0.06);z-index:1;transition:transform 0.12s ease;}
+  #shutter.pressed{transform:scale(0.86);}
+  .squareBtn{width:50px;height:50px;border-radius:15px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;font-size:19px;position:relative;}
+  #galleryCount{position:absolute;top:-6px;right:-6px;background:var(--rose);border-radius:999px;font-size:10px;
+    padding:2px 6px;font-weight:700;font-family:-apple-system,sans-serif;min-width:16px;text-align:center;}
+
+  #galleryModal{position:fixed;inset:0;background:rgba(6,5,9,0.98);z-index:20;display:none;flex-direction:column;}
+  #galleryModal.open{display:flex;}
+  #galleryHeader{display:flex;justify-content:space-between;align-items:center;padding:16px;
+    padding-top:max(16px, env(safe-area-inset-top));}
+  #galleryGrid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;}
+  #galleryGrid img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;}
+  #emptyState{grid-column:1/-1;color:var(--text-dim);text-align:center;padding:70px 24px;font-size:14px;line-height:1.5;}
+
+  #preview{position:fixed;inset:0;background:#000;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;}
+  #preview.open{display:flex;}
+  #preview img{max-width:100%;max-height:76%;border-radius:14px;}
+  #preview .actions{display:flex;gap:12px;margin-top:22px;}
+  .bigBtn{background:linear-gradient(135deg,var(--rose),var(--violet));border:none;color:#fff;
+    padding:13px 24px;border-radius:999px;font-weight:700;font-size:14px;}
+  .ghostBtn{background:transparent;border:1px solid rgba(255,255,255,0.3);color:#fff;
+    padding:13px 24px;border-radius:999px;font-weight:600;font-size:14px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="output"></canvas>
+
+    <div id="topBar">
+      <div class="pill" id="faceBadge">🔍 0 faces</div>
+      <button class="iconBtn" id="switchCam" aria-label="Switch camera">🔄</button>
+    </div>
+
+    <div id="hint" class="pill">Tap ✨ for filters, pick a sticker, then tap the shutter</div>
+    <div id="errorMsg"></div>
+
+    <div id="filterPanel">
+      <div class="sliderRow">
+        <label><span>😊 Blush</span><span id="blushVal">40%</span></label>
+        <input type="range" id="blushSlider" min="0" max="100" value="40">
+      </div>
+      <div class="sliderRow">
+        <label><span>✨ Slim</span><span id="slimVal">30%</span></label>
+        <input type="range" id="slimSlider" min="0" max="100" value="30">
+      </div>
+      <div class="sliderRow">
+        <label><span>🌟 Glow</span><span id="glowVal">30%</span></label>
+        <input type="range" id="glowSlider" min="0" max="100" value="30">
+      </div>
+    </div>
+
+    <div id="stickerRow">
+      <button class="stickerBtn active" data-sticker="none">None</button>
+      <button class="stickerBtn" data-sticker="ears">🐰 Bunny</button>
+      <button class="stickerBtn" data-sticker="hearts">❤️ Hearts</button>
+      <button class="stickerBtn" data-sticker="crown">👑 Crown</button>
+    </div>
+  </div>
+
+  <div id="bottomBar">
+    <button class="squareBtn" id="filterToggle" aria-label="Toggle filters">✨</button>
+    <button id="shutterWrap" aria-label="Capture photo">
+      <span id="shutter"></span>
+    </button>
+    <button class="squareBtn" id="galleryBtn" aria-label="Open gallery">🖼<span id="galleryCount">0</span></button>
+  </div>
+</div>
+
+<div id="galleryModal">
+  <div id="galleryHeader">
+    <div class="pill brand">Your Shots</div>
+    <button class="iconBtn" id="closeGallery" aria-label="Close gallery">✕</button>
+  </div>
+  <div id="galleryGrid"></div>
+</div>
+
+<div id="preview">
+  <img id="previewImg" alt="Captured photo" />
+  <div class="actions">
+    <button class="ghostBtn" id="previewBack">Back</button>
+    <button class="bigBtn" id="previewSave">⬇ Save to phone</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('output');
+const ctx = canvas.getContext('2d');
+const errorMsg = document.getElementById('errorMsg');
+const faceBadge = document.getElementById('faceBadge');
+
+let settings = { blush:40, slim:30, glow:30, sticker:'none' };
+let facingMode = 'user';
+let gallery = [];
+
+// ---------- UI wiring ----------
+document.getElementById('blushSlider').addEventListener('input', e=>{
+  settings.blush = +e.target.value;
+  document.getElementById('blushVal').textContent = settings.blush+'%';
+});
+document.getElementById('slimSlider').addEventListener('input', e=>{
+  settings.slim = +e.target.value;
+  document.getElementById('slimVal').textContent = settings.slim+'%';
+});
+document.getElementById('glowSlider').addEventListener('input', e=>{
+  settings.glow = +e.target.value;
+  document.getElementById('glowVal').textContent = settings.glow+'%';
+});
+document.querySelectorAll('.stickerBtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.stickerBtn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    settings.sticker = btn.dataset.sticker;
+  });
+});
+document.getElementById('filterToggle').addEventListener('click', ()=>{
+  document.getElementById('filterPanel').classList.toggle('open');
+});
+document.getElementById('switchCam').addEventListener('click', async ()=>{
+  facingMode = facingMode === 'user' ? 'environment' : 'user';
+  await startCamera();
+});
+document.getElementById('shutterWrap').addEventListener('click', capturePhoto);
+document.getElementById('galleryBtn').addEventListener('click', openGallery);
+document.getElementById('closeGallery').addEventListener('click', ()=>{
+  document.getElementById('galleryModal').classList.remove('open');
+});
+document.getElementById('previewBack').addEventListener('click', ()=>{
+  document.getElementById('preview').classList.remove('open');
+});
+document.getElementById('previewSave').addEventListener('click', ()=>{
+  const src = document.getElementById('previewImg').src;
+  const a = document.createElement('a');
+  a.href = src;
+  a.download = `glowcam_${Date.now()}.png`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+setTimeout(()=>{ document.getElementById('hint').classList.add('hide'); }, 4000);
+
+// ---------- Camera ----------
+async function startCamera(){
+  try{
+    if (window._stream) window._stream.getTracks().forEach(t=>t.stop());
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode, width:{ideal:720}, height:{ideal:960} },
+      audio:false
+    });
+    window._stream = stream;
+    video.srcObject = stream;
+    await new Promise(res=>{ video.onloadedmetadata = ()=>{ video.play(); res(); }; });
+    errorMsg.style.display = 'none';
+  }catch(err){
+    errorMsg.style.display = 'block';
+    errorMsg.textContent = 'Camera blocked: ' + err.message + '. Open this page over https (or a hosted link) and allow camera permission in your browser.';
+  }
+}
+
+// ---------- MediaPipe FaceMesh ----------
+let faceMesh = null;
+if (typeof FaceMesh === 'undefined'){
+  errorMsg.style.display = 'block';
+  errorMsg.textContent = 'Could not load the face-tracking library. Check your internet connection and reload.';
+} else {
+  faceMesh = new FaceMesh({ locateFile: (f)=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}` });
+  faceMesh.setOptions({ maxNumFaces:4, refineLandmarks:false, minDetectionConfidence:0.5, minTrackingConfidence:0.5 });
+  faceMesh.onResults(onResults);
+}
+
+async function renderLoop(){
+  if (faceMesh && video.readyState >= 2){
+    try{ await faceMesh.send({image: video}); }catch(e){ /* transient frame errors are safe to ignore */ }
+  }
+  requestAnimationFrame(renderLoop);
+}
+
+function onResults(results){
+  if (!video.videoWidth) return;
+  if (canvas.width !== video.videoWidth){ canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
+  ctx.save();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(video,0,0,canvas.width,canvas.height);
+
+  const faces = results.multiFaceLandmarks || [];
+  faces.forEach(lm=>{
+    const pts = lm.map(p=>({x:p.x*canvas.width, y:p.y*canvas.height}));
+    if (settings.slim>0) applySlim(pts);
+    if (settings.blush>0) applyBlush(pts);
+    if (settings.glow>0) applyGlow(pts);
+    if (settings.sticker!=='none') applySticker(pts);
+  });
+  ctx.restore();
+
+  faceBadge.textContent = (faces.length ? '🙂 ' : '🔍 ') + faces.length + (faces.length===1 ? ' face' : ' faces');
+}
+
+function bbox(pts){
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for (const p of pts){ if(p.x<minX)minX=p.x; if(p.x>maxX)maxX=p.x; if(p.y<minY)minY=p.y; if(p.y>maxY)maxY=p.y; }
+  return {minX,minY,maxX,maxY};
+}
+
+// Horizontal-strip pinch centered on the face, strongest around the cheek/jaw line.
+function applySlim(pts){
+  const {minX,minY,maxX,maxY} = bbox(pts);
+  const w = maxX-minX, h = maxY-minY;
+  const cx = (minX+maxX)/2;
+  const strips = 26;
+  const stripH = h/strips;
+  const intensity = (settings.slim/100) * 0.16;
+  for (let i=0;i<strips;i++){
+    const y0 = minY + i*stripH;
+    const t = (i+0.5)/strips;
+    const bell = Math.exp(-Math.pow((t-0.6)/0.3, 2));
+    const squeeze = 1 - intensity*bell;
+    const newW = w*squeeze;
+    ctx.drawImage(video, minX, y0, w, stripH+1, cx-newW/2, y0, newW, stripH+1);
+  }
+}
+
+// Soft rosy gradient over each cheek, positioned between eye and mouth corners.
+function applyBlush(pts){
+  const leftEye = pts[33], rightEye = pts[263], leftMouth = pts[61], rightMouth = pts[291];
+  const leftCheek = {x:(leftEye.x+leftMouth.x)/2, y:(leftEye.y*0.4+leftMouth.y*0.6)};
+  const rightCheek = {x:(rightEye.x+rightMouth.x)/2, y:(rightEye.y*0.4+rightMouth.y*0.6)};
+  const faceWidth = Math.hypot(rightEye.x-leftEye.x, rightEye.y-leftEye.y)*2.4;
+  const radius = faceWidth*0.24;
+  const alpha = (settings.blush/100)*0.4;
+  [leftCheek,rightCheek].forEach(c=>{
+    const grad = ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,radius);
+    grad.addColorStop(0, `rgba(255,90,130,${alpha})`);
+    grad.addColorStop(1, 'rgba(255,90,130,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(c.x,c.y,radius,0,Math.PI*2);
+    ctx.fill();
+  });
+}
+
+// Adjustable radiance over the face oval only — a brightness/glow slider rather than
+// a fixed skin-tone change, so it flatters every skin tone and the user sets the strength.
+function applyGlow(pts){
+  const {minX,minY,maxX,maxY} = bbox(pts);
+  const cx=(minX+maxX)/2, cy=(minY+maxY)/2;
+  const rx=(maxX-minX)/1.8, ry=(maxY-minY)/1.6;
+  const alpha = (settings.glow/100)*0.35;
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
+  ctx.clip();
+  const grad = ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(rx,ry));
+  grad.addColorStop(0, `rgba(255,248,240,${alpha})`);
+  grad.addColorStop(1, 'rgba(255,248,240,0)');
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.fillStyle = grad;
+  ctx.fillRect(minX-30,minY-30,(maxX-minX)+60,(maxY-minY)+60);
+  ctx.restore();
+}
+
+function applySticker(pts){
+  const forehead = pts[10];
+  const eyeDist = Math.hypot(pts[263].x-pts[33].x, pts[263].y-pts[33].y);
+  const size = eyeDist*2.2;
+  ctx.save();
+  ctx.font = `${size}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const map = { ears:'🐰', hearts:'❤️', crown:'👑' };
+  ctx.fillText(map[settings.sticker] || '', forehead.x, forehead.y - size*0.55);
+  ctx.restore();
+}
+
+// ---------- Capture & Gallery ----------
+function capturePhoto(){
+  const dataUrl = canvas.toDataURL('image/png');
+  gallery.unshift(dataUrl);
+  document.getElementById('galleryCount').textContent = gallery.length;
+  const shutter = document.getElementById('shutter');
+  shutter.classList.add('pressed');
+  setTimeout(()=> shutter.classList.remove('pressed'), 150);
+}
+
+function openGallery(){
+  const grid = document.getElementById('galleryGrid');
+  grid.innerHTML = '';
+  if (!gallery.length){
+    grid.innerHTML = '<div id="emptyState">No shots yet — tap the shutter to capture one!</div>';
+  } else {
+    gallery.forEach(src=>{
+      const img = document.createElement('img');
+      img.src = src;
+      img.addEventListener('click', ()=>{
+        document.getElementById('previewImg').src = src;
+        document.getElementById('preview').classList.add('open');
+      });
+      grid.appendChild(img);
+    });
+  }
+  document.getElementById('galleryModal').classList.add('open');
+}
+
+// ---------- Boot ----------
+startCamera().then(renderLoop);
+</script>
+</body>
+</html>
